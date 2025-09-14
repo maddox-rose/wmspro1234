@@ -258,6 +258,8 @@ const App = () => {
             products,
             orders,
             customers,
+            layout,
+            locationConfigs,
         },
         inventory: {
             products, customers, orders, auditLog, logAction,

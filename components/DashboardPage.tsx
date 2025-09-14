@@ -13,8 +13,51 @@ const ShoppingCartIcon = ({ className = "w-4 h-4" }) => (
   </svg>
 );
 
+// --- Pie Chart Component ---
+const PieChart = ({ data, colors, size = 150 }) => {
+    const total = data.reduce((sum, item) => sum + item.value, 0);
+    if (total === 0) {
+        return (
+            <div style={{ width: size, height: size }} className="relative flex items-center justify-center">
+                <svg className="w-full h-full" viewBox="0 0 36 36">
+                    <circle
+                        cx="18" cy="18" r="15.915"
+                        className="stroke-current text-gray-700"
+                        strokeWidth="4" fill="transparent"
+                    />
+                </svg>
+                <div className="absolute text-center">
+                    <span className="block text-xs text-gray-400">No Data</span>
+                </div>
+            </div>
+        );
+    }
+
+    let accumulated = 0;
+    const paths = data.map((item, index) => {
+        const percentage = (item.value / total) * 100;
+        const strokeDasharray = `${percentage} ${100 - percentage}`;
+        const strokeDashoffset = 25 - accumulated;
+        accumulated += percentage;
+
+        return (
+            <circle
+                key={index}
+                cx="18" cy="18" r="15.915"
+                className={`stroke-current ${colors[index]}`}
+                strokeWidth="4"
+                strokeDasharray={strokeDasharray}
+                strokeDashoffset={strokeDashoffset}
+                fill="transparent"
+            />
+        );
+    });
+
+    return <div style={{ width: size, height: size }}><svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">{paths}</svg></div>;
+};
+
 // --- Dashboard Component ---
-const DashboardPage = ({ products, orders, customers }) => {
+const DashboardPage = ({ products, orders, customers, layout, locationConfigs }) => {
     const [selectedCustomer, setSelectedCustomer] = useState('all');
 
     const dispatchedSkus = useMemo(() => {
@@ -47,6 +90,30 @@ const DashboardPage = ({ products, orders, customers }) => {
 
     const totalPallets = filteredProducts.length;
     const pendingOrders = filteredOrders.filter(o => !['Loaded', 'Left Site'].includes(o.status)).length;
+
+    const warehouseStats = useMemo(() => {
+        const numberToLetter = (n) => String.fromCharCode(64 + n);
+        let totalLocations = 0;
+        if (layout?.aisles) {
+            layout.aisles.forEach(aisle => {
+                aisle.racks.forEach(rack => {
+                    for (let i = 0; i < rack.shelves; i++) {
+                        for (let j = 0; j < rack.binsPerShelf; j++) {
+                            const shelfLetter = numberToLetter(i + 1);
+                            const binNumber = String(j + 1).padStart(2, '0');
+                            const locId = `${aisle.name}${shelfLetter}${binNumber}`;
+                            if (!locationConfigs?.[locId]?.isLocked) {
+                                totalLocations++;
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        const occupiedLocations = activeProducts.filter(p => p.location && p.location !== 'INBAY' && p.location !== 'N/A').length;
+        const emptyLocations = totalLocations > occupiedLocations ? totalLocations - occupiedLocations : 0;
+        return { totalLocations, occupiedLocations, emptyLocations };
+    }, [layout, locationConfigs, activeProducts]);
 
     const StatCard = ({ title, value, icon, color }) => (
         <div className="bg-gray-800 p-6 rounded-lg shadow-md flex items-center space-x-4">
@@ -91,10 +158,31 @@ const DashboardPage = ({ products, orders, customers }) => {
                     {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <StatCard title="Total Pallets in Warehouse" value={totalPallets.toLocaleString()} icon={<PackageIcon />} color="bg-blue-500/20 text-blue-400" />
                 <StatCard title="Pending/Processing Orders" value={pendingOrders} icon={<ShoppingCartIcon className="w-6 h-6"/>} color="bg-yellow-500/20 text-yellow-400" />
+                <div className="bg-gray-800 p-6 rounded-lg shadow-md flex items-center space-x-4">
+                    <PieChart 
+                        data={[
+                            { value: warehouseStats.occupiedLocations },
+                            { value: warehouseStats.emptyLocations }
+                        ]}
+                        colors={['text-blue-500', 'text-gray-700']}
+                        size={70}
+                    />
+                    <div>
+                        <p className="text-sm text-gray-400">Warehouse Capacity</p>
+                        <p className="text-2xl font-bold text-white">
+                            {warehouseStats.totalLocations > 0 ? `${Math.round((warehouseStats.occupiedLocations / warehouseStats.totalLocations) * 100)}%` : 'N/A'}
+                        </p>
+                        <div className="flex items-center gap-x-4 text-xs mt-1">
+                            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-500"></span>Occupied: {warehouseStats.occupiedLocations.toLocaleString()}</span>
+                            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-600"></span>Empty: {warehouseStats.emptyLocations.toLocaleString()}</span>
+                        </div>
+                    </div>
+                </div>
             </div>
+
              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="bg-gray-800 p-6 rounded-lg shadow-md">
                     <h3 className="text-lg font-semibold text-white mb-4">Inbound</h3>
