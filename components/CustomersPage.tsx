@@ -1,8 +1,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
-import ConfirmationModal from './ConfirmationModal';
-import AddEditCustomerModal from './AddEditCustomerModal';
+import ConfirmationModal from './ConfirmationModal.tsx';
+import AddEditCustomerModal from './AddEditCustomerModal.tsx';
 
 // --- SVG Icons (as components) ---
 const PlusCircleIcon = ({ className = "w-6 h-6" }) => (
