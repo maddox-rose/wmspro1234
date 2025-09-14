@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Header from './components/Header';
 import InventoryPage from './components/InventoryPage';
-import { ActiveOrdersPage, CompletedOrdersPage } from './components/OrdersPage';
+import { ActiveOrdersPage, CompletedOrdersPage, ArchivedOrdersPage } from './components/OrdersPage';
 import DashboardPage from './components/DashboardPage';
 import SettingsPage from './components/SettingsPage';
 import LoginPage from './components/LoginPage';
@@ -25,6 +25,12 @@ const PackageIcon = ({ className = "w-6 h-6" }) => (
 const ShoppingCartIcon = ({ className = "w-6 h-6" }) => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
         <circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+    </svg>
+);
+
+const ChevronDownIcon = ({ className = "w-4 h-4" }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" className={className}>
+        <path d="m6 9 6 6 6-6"/>
     </svg>
 );
 
@@ -67,6 +73,7 @@ const App = () => {
     const [locationConfigs, setLocationConfigs] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<{ message: string, code?: string } | null>(null);
+    const [openSubmenus, setOpenSubmenus] = useState({ Orders: true });
     const [isOnline, setIsOnline] = useState(navigator.onLine);
 
     const pages: { [key: string]: PageConfig } = {
@@ -74,6 +81,7 @@ const App = () => {
         inventory: { title: 'Inventory', component: InventoryPage, icon: PackageIcon },
         activeOrders: { title: 'Active Orders', component: ActiveOrdersPage, icon: ShoppingCartIcon, section: 'Orders' },
         completedOrders: { title: 'Completed Orders', component: CompletedOrdersPage, icon: ShoppingCartIcon, section: 'Orders' },
+        archivedOrders: { title: 'Archived Orders', component: ArchivedOrdersPage, icon: ShoppingCartIcon, section: 'Orders' },
         settings: { title: 'Settings', component: SettingsPage, icon: ShieldUserIcon, section: 'Management' },
     };
 
@@ -85,7 +93,11 @@ const App = () => {
                 user: currentUser?.username || 'System'
             };
             const addedLog = await firestoreService.addAuditLog(newLogEntry);
-            setAuditLog(prev => [addedLog, ...prev]);
+            const newLogWithDate = {
+                ...addedLog,
+                timestamp: addedLog.timestamp?.toDate ? addedLog.timestamp.toDate() : addedLog.timestamp,
+            };
+            setAuditLog(prev => [newLogWithDate, ...prev]);
         } catch (error) {
             logServiceError('addAuditLog', error);
         }
@@ -106,7 +118,11 @@ const App = () => {
             setCustomers(customersData);
             setProducts(productsData);
             setOrders(ordersData);
-            setAuditLog(auditLogData);
+            const auditLogDataWithDates = auditLogData.map(log => ({
+                ...log,
+                timestamp: log.timestamp?.toDate ? log.timestamp.toDate() : log.timestamp,
+            }));
+            setAuditLog(auditLogDataWithDates);
             setLayout(layoutData);
             setLocationConfigs(locationConfigsData);
             setError(null);
@@ -280,6 +296,12 @@ const App = () => {
             onUpdate: handleUpdateOrder,
             onDelete: handleDeleteOrder,
         },
+        archivedOrders: {
+            allOrders: orders, customers, products, logAction,
+            onAdd: handleAddOrder,
+            onUpdate: handleUpdateOrder,
+            onDelete: handleDeleteOrder,
+        },
         settings: {
             customers, logAction,
             products, 
@@ -358,6 +380,10 @@ service cloud.firestore {
         );
     }
 
+    const toggleSubmenu = (section) => {
+        setOpenSubmenus(prev => ({ ...prev, [section]: !prev[section] }));
+    };
+
     return (
         <div className="flex h-screen bg-gray-900 text-white">
             {/* Sidebar Navigation */}
@@ -387,17 +413,22 @@ service cloud.firestore {
                     {/* Sections */}
                     {['Orders', 'Management'].map(section => (
                         <div key={section}>
-                            <h3 className="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">{section}</h3>
-                            <ul className="space-y-2">
-                                {Object.entries(pages).map(([key, page]) => page.section === section && (
-                                    <li key={key}>
-                                        <button onClick={() => setActivePage(key)} className={`flex items-center w-full px-4 py-2 rounded-md transition-colors duration-200 ${activePage === key ? 'bg-blue-600 text-white' : 'hover:bg-gray-700'}`}>
-                                            <page.icon className="w-5 h-5 mr-3" />
-                                            <span>{page.title}</span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
+                            <button onClick={() => toggleSubmenu(section)} className="w-full flex justify-between items-center px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider hover:text-gray-300">
+                                <span>{section}</span>
+                                <ChevronDownIcon className={`transition-transform duration-200 ${openSubmenus[section] ? 'rotate-180' : ''}`} />
+                            </button>
+                            {openSubmenus[section] && (
+                                <ul className="space-y-2 mt-2">
+                                    {Object.entries(pages).map(([key, page]) => page.section === section && (
+                                        <li key={key}>
+                                            <button onClick={() => setActivePage(key)} className={`flex items-center w-full px-4 py-2 rounded-md transition-colors duration-200 ${activePage === key ? 'bg-blue-600 text-white' : 'hover:bg-gray-700'}`}>
+                                                <page.icon className="w-5 h-5 mr-3" />
+                                                <span>{page.title}</span>
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
                     ))}
                 </nav>

@@ -195,14 +195,20 @@ const WarehouseConfigPage = ({ products, customers, logAction, onBulkAdd, onAddC
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const numberToLetter = (n) => String.fromCharCode(64 + n);
 
-    const palletCountsByLocation = useMemo(() => {
+    const { palletCountsByLocation, palletsByLocation } = useMemo(() => {
+        const counts = {};
+        const locations = {};
         return products.reduce((acc, product) => {
             // Ensure we only count pallets with a valid, non-transitional location
             if (product.location && product.location !== 'INBAY' && product.location !== 'N/A') {
-                acc[product.location] = (acc[product.location] || 0) + 1;
+                acc.palletCountsByLocation[product.location] = (acc.palletCountsByLocation[product.location] || 0) + 1;
+                if (!acc.palletsByLocation[product.location]) {
+                    acc.palletsByLocation[product.location] = [];
+                }
+                acc.palletsByLocation[product.location].push(product);
             }
             return acc;
-        }, {});
+        }, { palletCountsByLocation: {}, palletsByLocation: {} });
     }, [products]);
 
     const showNotification = (message, type = 'success') => {
@@ -401,25 +407,27 @@ const WarehouseConfigPage = ({ products, customers, logAction, onBulkAdd, onAddC
                                                         
                                                         const isLocked = locationConfigs?.[locId]?.isLocked;
                                                         const currentPallets = palletCountsByLocation[locId] || 0;
+                                                        const palletsInLocation = palletsByLocation[locId] || [];
                                                         const maxPallets = locationConfigs?.[locId]?.maxPallets || 1;
 
-                                                        let binColor = 'bg-blue-500'; // Default: Empty (Blue)
+                                                        let binColor = 'bg-green-500'; // Default: Empty (Green)
                                                         let titleText = `Empty (0/${maxPallets})`;
 
                                                         if (isLocked) {
                                                             binColor = 'bg-black';
                                                             titleText = 'LOCKED';
                                                         } else if (currentPallets > 0) {
+                                                            const palletDetails = palletsInLocation.map(p => `\n - ${p.customerName}: ${p.sku}`).join('');
                                                             if (currentPallets > maxPallets) {
                                                                 binColor = 'bg-red-500'; // Over capacity
-                                                                titleText = `Over Capacity (${currentPallets}/${maxPallets})`;
+                                                                titleText = `Over Capacity (${currentPallets}/${maxPallets})${palletDetails}`;
                                                             } else if (currentPallets === maxPallets) {
-                                                                binColor = 'bg-green-500'; // At max capacity
-                                                                titleText = `Full (${currentPallets}/${maxPallets})`;
+                                                                binColor = 'bg-blue-500'; // At max capacity (Blue)
+                                                                titleText = `Full (${currentPallets}/${maxPallets})${palletDetails}`;
                                                             } else {
                                                                 // This covers the "half full" case and any other partial fill.
                                                                 binColor = 'bg-yellow-500'; // Partially full
-                                                                titleText = `Partially Full (${currentPallets}/${maxPallets})`;
+                                                                titleText = `Partially Full (${currentPallets}/${maxPallets})${palletDetails}`;
                                                             }
                                                         }
 

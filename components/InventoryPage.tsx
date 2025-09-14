@@ -1,5 +1,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import Modal from './Modal';
+import ConfirmationModal from './ConfirmationModal';
+import { CustomerSelectModal, ColumnMappingModal } from './ImportModals';
 
 // --- SVG Icons (as components) ---
 const PackageIcon = ({ className = "w-6 h-6" }) => (
@@ -39,103 +42,6 @@ const ClipboardIcon = ({ className = "w-4 h-4" }) => (
 </svg>
 );
 
-// --- Reusable Components ---
-const Modal = ({ isOpen, onClose, title, children, size = 'lg' }) => {
-    if (!isOpen) return null;
-    const widthClass = {
-        'lg': 'max-w-lg',
-        '4xl': 'max-w-4xl'
-    }[size];
-
-    return (
-        <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex justify-center items-center p-4">
-            <div className={`bg-gray-800 rounded-lg shadow-xl w-full ${widthClass} transform transition-all`}>
-                <div className="px-6 py-4 border-b border-gray-700 flex justify-between items-center">
-                    <h3 className="text-lg font-semibold text-white">{title}</h3>
-                     <button onClick={onClose} className="text-gray-400 hover:text-white">&times;</button>
-                </div>
-                <div className="p-6">{children}</div>
-            </div>
-        </div>
-    );
-};
-
-const ConfirmationModal = ({ isOpen, onClose, onConfirm, title, children }) => {
-    if (!isOpen) return null;
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title={title}>
-            <div className="space-y-4">
-                <p className="text-gray-300">{children}</p>
-                <div className="flex justify-end space-x-3 pt-4">
-                    <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-600 rounded-md hover:bg-gray-500">Cancel</button>
-                    <button onClick={onConfirm} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700">Confirm</button>
-                </div>
-            </div>
-        </Modal>
-    );
-};
-
-const CustomerSelectModal = ({ isOpen, onClose, customers, onContinue }) => {
-    const [selectedCustomerId, setSelectedCustomerId] = useState(customers[0]?.id || '');
-    const [selectedFile, setSelectedFile] = useState(null);
-
-    useEffect(() => {
-        if (customers.length > 0 && !selectedCustomerId) setSelectedCustomerId(customers[0].id);
-    }, [customers, selectedCustomerId]);
-
-    if (!isOpen) return null;
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Import CSV - Step 1">
-            <div className="space-y-4">
-                <div>
-                    <label className="block text-sm font-medium text-gray-300">Select Customer</label>
-                    <select value={selectedCustomerId} onChange={(e) => setSelectedCustomerId(e.target.value)} className="mt-1 block w-full bg-gray-700 border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 text-white">
-                        {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-gray-300">Upload CSV File</label>
-                    <input type="file" onChange={(e) => setSelectedFile(e.target.files[0])} className="mt-1 block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700" accept=".csv" />
-                </div>
-                <div className="flex justify-end space-x-3 pt-4">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-600 rounded-md hover:bg-gray-500">Cancel</button>
-                    <button onClick={() => selectedFile && selectedCustomerId && onContinue(selectedCustomerId, selectedFile)} disabled={!selectedFile || !selectedCustomerId} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:bg-gray-500 disabled:cursor-not-allowed">Import</button>
-                </div>
-            </div>
-        </Modal>
-    );
-};
-
-const ColumnMappingModal = ({ isOpen, onClose, csvHeaders, onConfirm, initialMap, fields, title }: { isOpen: boolean, onClose: () => void, csvHeaders: string[], onConfirm: (map: any) => void, initialMap: any, fields: Record<string, string>, title: string }) => {
-    const [currentMap, setCurrentMap] = useState(initialMap);
-
-    useEffect(() => setCurrentMap(initialMap), [initialMap]);
-    if (!isOpen) return null;
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title={title}>
-            <div className="space-y-4">
-                <p className="text-sm text-gray-400">Match the required fields with the column headers from your CSV.</p>
-                {Object.entries(fields).map(([key, name]) => (
-                    <div key={key} className="grid grid-cols-2 items-center gap-4">
-                        <label className="font-medium text-gray-300">{name}</label>
-                        <select value={currentMap[key] || ''} onChange={(e) => setCurrentMap(prev => ({ ...prev, [key]: e.target.value }))} className="w-full bg-gray-700 border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 text-white">
-                            <option value="">-- Select Column --</option>
-                            {csvHeaders.map(header => <option key={header} value={header}>{header}</option>)}
-                        </select>
-                    </div>
-                ))}
-                <div className="flex justify-end space-x-3 pt-4">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-600 rounded-md hover:bg-gray-500">Cancel</button>
-                    <button onClick={() => onConfirm(currentMap)} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700">Process File</button>
-                </div>
-            </div>
-        </Modal>
-    );
-};
-
 const ProductAuditModal = ({ isOpen, onClose, auditLog, sku, product, onLocationSave }) => {
     const [newLocation, setNewLocation] = useState(product?.location || '');
 
@@ -147,7 +53,7 @@ const ProductAuditModal = ({ isOpen, onClose, auditLog, sku, product, onLocation
 
     if (!isOpen || !product) return null;
 
-    const productHistory = auditLog.filter(log => log.details.includes(`(Stock Number: ${sku})`) || log.details.includes(`Stock Number '${sku}'`));
+    const productHistory = auditLog.filter(log => log.details?.includes(`(Stock Number: ${sku})`) || log.details?.includes(`Stock Number '${sku}'`));
 
     const handleSave = () => {
         onLocationSave(product, newLocation);
@@ -155,7 +61,7 @@ const ProductAuditModal = ({ isOpen, onClose, auditLog, sku, product, onLocation
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={`Pallet Info - Stock Number: ${sku}`}>
+        <Modal isOpen={isOpen} onClose={onClose} title={`Pallet Info - Stock Number: ${sku}`} size="4xl">
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4 text-sm">
                     <p><strong>Customer:</strong> {product.customerName}</p>
@@ -180,7 +86,7 @@ const ProductAuditModal = ({ isOpen, onClose, auditLog, sku, product, onLocation
                             <li key={log.id} className="text-sm p-2 bg-gray-700/50 rounded-md">
                                 <p className="font-semibold text-white">{log.action}</p>
                                 <p className="text-gray-300">{log.details}</p>
-                                <p className="text-xs text-gray-400 mt-1">{log.timestamp} by {log.user}</p>
+                                <p className="text-xs text-gray-400 mt-1">{log.timestamp?.toLocaleString() || 'N/A'} by {log.user}</p>
                             </li>
                         )) : <p className="text-gray-400">No history found for this pallet.</p>}
                     </ul>
