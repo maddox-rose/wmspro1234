@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Modal from './Modal';
 import ConfirmationModal from './ConfirmationModal';
+import AddEditCustomerModal from './AddEditCustomerModal';
 
 // --- SVG Icons (as components) ---
 const PlusCircleIcon = ({ className = "w-6 h-6" }) => (
@@ -91,38 +92,6 @@ const CustomerMapSetupModal = ({ isOpen, onClose, customer, onSave, fields, titl
         </Modal>
     );
 };
-
-const AddEditCustomerModal = ({ isOpen, onClose, onSave, customer }) => {
-    const [name, setName] = useState('');
-
-    useEffect(() => {
-        if(customer) {
-            setName(customer.name);
-        } else {
-            setName('');
-        }
-    }, [customer]);
-    
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        onSave({ ...customer, name });
-    }
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title={customer ? 'Edit Customer' : 'Add New Customer'}>
-            <form onSubmit={handleSubmit} className="space-y-4">
-                 <div>
-                    <label className="block text-sm font-medium text-gray-300">Customer Name</label>
-                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} required className="mt-1 block w-full bg-gray-700 border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 text-white"/>
-                </div>
-                <div className="flex justify-end space-x-3 pt-4">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-600 rounded-md hover:bg-gray-500">Cancel</button>
-                    <button type="submit" className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700">Save</button>
-                </div>
-            </form>
-        </Modal>
-    )
-}
 
 
 const CustomersPage = ({ customers, onAddCustomer, onUpdateCustomer, onDeleteCustomer, logAction }) => {
