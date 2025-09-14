@@ -147,7 +147,7 @@ const OrderModal = ({
     }, [isAmendMode, existingOrder, newPickReference]);
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={title} size="5xl">
+        <Modal isOpen={isOpen} onClose={onClose} title={title} size="7xl">
             <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
