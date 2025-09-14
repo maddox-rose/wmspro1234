@@ -195,6 +195,16 @@ const WarehouseConfigPage = ({ products, customers, logAction, onBulkAdd, onAddC
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const numberToLetter = (n) => String.fromCharCode(64 + n);
 
+    const palletCountsByLocation = useMemo(() => {
+        return products.reduce((acc, product) => {
+            // Ensure we only count pallets with a valid, non-transitional location
+            if (product.location && product.location !== 'INBAY' && product.location !== 'N/A') {
+                acc[product.location] = (acc[product.location] || 0) + 1;
+            }
+            return acc;
+        }, {});
+    }, [products]);
+
     const showNotification = (message, type = 'success') => {
         setNotification({ message, type });
         setTimeout(() => setNotification({ message: '', type: '' }), 5000);
@@ -388,12 +398,36 @@ const WarehouseConfigPage = ({ products, customers, logAction, onBulkAdd, onAddC
                                                         const shelfLetter = numberToLetter(rack.shelves - shelfIndex);
                                                         const binNumber = String(binIndex + 1).padStart(2, '0');
                                                         const locId = `${aisle.name}${shelfLetter}${binNumber}`;
+                                                        
                                                         const isLocked = locationConfigs?.[locId]?.isLocked;
-                                                        const binColor = isLocked ? 'bg-black' : 'bg-blue-500';
-                                                        const lockedTitle = isLocked ? ' (LOCKED)' : '';
+                                                        const currentPallets = palletCountsByLocation[locId] || 0;
+                                                        const maxPallets = locationConfigs?.[locId]?.maxPallets || 1;
+
+                                                        let binColor = 'bg-blue-500'; // Default: Empty (Blue)
+                                                        let titleText = `Empty (0/${maxPallets})`;
+
+                                                        if (isLocked) {
+                                                            binColor = 'bg-black';
+                                                            titleText = 'LOCKED';
+                                                        } else if (currentPallets > 0) {
+                                                            if (currentPallets > maxPallets) {
+                                                                binColor = 'bg-red-500'; // Over capacity
+                                                                titleText = `Over Capacity (${currentPallets}/${maxPallets})`;
+                                                            } else if (currentPallets === maxPallets) {
+                                                                binColor = 'bg-green-500'; // At max capacity
+                                                                titleText = `Full (${currentPallets}/${maxPallets})`;
+                                                            } else {
+                                                                // This covers the "half full" case and any other partial fill.
+                                                                binColor = 'bg-yellow-500'; // Partially full
+                                                                titleText = `Partially Full (${currentPallets}/${maxPallets})`;
+                                                            }
+                                                        }
+
+                                                        const finalTitle = `${locId} - ${titleText}`;
+
 
                                                         return (
-                                                            <div key={locId} className={`${binColor} w-3 h-3 rounded-sm`} title={`${locId}${lockedTitle}`}></div>
+                                                            <div key={locId} className={`${binColor} w-3 h-3 rounded-sm`} title={finalTitle}></div>
                                                         );
                                                     })}
                                                 </div>

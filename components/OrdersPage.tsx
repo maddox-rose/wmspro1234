@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import OrderModal from './OrderModal';
 
 // --- SVG Icons (as components) ---
 const PlusCircleIcon = ({ className = "w-6 h-6" }) => (
@@ -124,131 +125,6 @@ const ColumnMappingModal = ({ isOpen, onClose, csvHeaders, onConfirm, initialMap
     );
 };
 
-const AddOrderModal = ({ isOpen, onClose, customers, products, onSave }) => {
-    const [customerId, setCustomerId] = useState(customers[0]?.id || '');
-    const [pickReference, setPickReference] = useState('');
-    const [lineItems, setLineItems] = useState([{ sku: '', quantity: 1, productionNumber: '', orderNumber: '' }]);
-
-    const customerProducts = useMemo(() => products.filter(p => p.customerId == customerId), [products, customerId]);
-
-    const handleLineChange = (index, field, value) => {
-        const newLines = [...lineItems];
-        newLines[index][field] = value;
-        setLineItems(newLines);
-    };
-
-    const addLine = () => setLineItems([...lineItems, { sku: '', quantity: 1, productionNumber: '', orderNumber: '' }]);
-    const removeLine = (index) => setLineItems(lineItems.filter((_, i) => i !== index));
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const customer = customers.find(c => c.id == customerId);
-        const newOrder = {
-            type: 'Outgoing',
-            status: 'Pick Allocated',
-            lineItems: lineItems.map(item => ({...item, location: products.find(p => p.sku === item.sku)?.location || 'N/A' })),
-            date: new Date().toISOString().split('T')[0],
-            customerId: customer.id,
-            customerName: customer.name,
-            pickReference,
-        };
-        onSave(newOrder);
-        onClose();
-    };
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Add New Order" size="4xl">
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                    <select value={customerId} onChange={e => setCustomerId(e.target.value)} className="w-full bg-gray-700 border-gray-600 rounded-md shadow-sm text-white">
-                        {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                    <input type="text" placeholder="Pick Reference" value={pickReference} onChange={e => setPickReference(e.target.value)} required className="w-full bg-gray-700 border-gray-600 rounded-md shadow-sm text-white" />
-                </div>
-                <h4 className="font-semibold text-white pt-2">Pallets</h4>
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
-                    {lineItems.map((line, index) => (
-                        <div key={index} className="grid grid-cols-1 md:grid-cols-4 gap-2 items-center">
-                            <select value={line.sku} onChange={e => handleLineChange(index, 'sku', e.target.value)} required className="w-full bg-gray-700 text-white text-sm rounded">
-                                <option value="">Select SKU</option>
-                                {customerProducts.map(p => <option key={p.id} value={p.sku}>{p.sku} - {p.name}</option>)}
-                            </select>
-                             <input type="text" placeholder="Prod Number" value={line.productionNumber} onChange={e => handleLineChange(index, 'productionNumber', e.target.value)} required className="w-full bg-gray-700 text-white text-sm rounded" />
-                             <input type="text" placeholder="Order Number" value={line.orderNumber} onChange={e => handleLineChange(index, 'orderNumber', e.target.value)} required className="w-full bg-gray-700 text-white text-sm rounded" />
-                            <div className="flex items-center gap-2">
-                                <input type="number" value={line.quantity} min="1" readOnly className="w-full bg-gray-600 text-white text-sm rounded" />
-                                <button type="button" onClick={() => removeLine(index)} className="text-red-400 hover:text-red-300 p-1"><Trash2Icon className="w-4 h-4" /></button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-                 <button type="button" onClick={addLine} className="text-sm text-blue-400 hover:text-blue-300">Add Pallet</button>
-                <div className="flex justify-end space-x-3 pt-4"><button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-600 rounded-md hover:bg-gray-500">Cancel</button><button type="submit" className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700">Save Order</button></div>
-            </form>
-        </Modal>
-    );
-}
-
-const AmendOrderModal = ({ isOpen, onClose, order, products, onSave }) => {
-    const [lineItems, setLineItems] = useState([]);
-
-    useEffect(() => {
-        if(order) setLineItems(order.lineItems);
-    }, [order]);
-    
-    const customerProducts = useMemo(() => products.filter(p => p.customerId == order?.customerId), [products, order]);
-
-    const handleLineChange = (index, field, value) => {
-        const newLines = lineItems.map((item, i) => {
-            if (i === index) {
-                return { ...item, [field]: value };
-            }
-            return item;
-        });
-        setLineItems(newLines);
-    };
-
-    const addLine = () => setLineItems([...lineItems, { sku: '', quantity: 1, productionNumber: '', orderNumber: '' }]);
-    const removeLine = (index) => setLineItems(lineItems.filter((_, i) => i !== index));
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        const updatedOrder = { ...order, lineItems: lineItems.map(item => ({...item, location: products.find(p => p.sku === item.sku)?.location || 'N/A' })) };
-        onSave(updatedOrder);
-        onClose();
-    };
-
-    if(!order) return null;
-
-     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={`Amend Order #${order.pickReference}`} size="4xl">
-            <form onSubmit={handleSubmit} className="space-y-4">
-                <h4 className="font-semibold text-white pt-2">Pallets</h4>
-                <div className="space-y-2 max-h-64 overflow-y-auto pr-2">
-                    {lineItems.map((line, index) => (
-                        <div key={index} className="grid grid-cols-1 md:grid-cols-4 gap-2 items-center">
-                            <select value={line.sku} onChange={e => handleLineChange(index, 'sku', e.target.value)} required className="w-full bg-gray-700 text-white text-sm rounded">
-                                <option value="">Select SKU</option>
-                                {customerProducts.map(p => <option key={p.id} value={p.sku}>{p.sku} - {p.name}</option>)}
-                            </select>
-                             <input type="text" placeholder="Prod Number" value={line.productionNumber} onChange={e => handleLineChange(index, 'productionNumber', e.target.value)} required className="w-full bg-gray-700 text-white text-sm rounded" />
-                             <input type="text" placeholder="Order Number" value={line.orderNumber} onChange={e => handleLineChange(index, 'orderNumber', e.target.value)} required className="w-full bg-gray-700 text-white text-sm rounded" />
-                            <div className="flex items-center gap-2">
-                                <input type="number" value={line.quantity} min="1" readOnly className="w-full bg-gray-600 text-white text-sm rounded" />
-                                <button type="button" onClick={() => removeLine(index)} className="text-red-400 hover:text-red-300 p-1"><Trash2Icon className="w-4 h-4" /></button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-                 <button type="button" onClick={addLine} className="text-sm text-blue-400 hover:text-blue-300">Add Pallet</button>
-                <div className="flex justify-end space-x-3 pt-4"><button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-600 rounded-md hover:bg-gray-500">Cancel</button><button type="submit" className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700">Update Order</button></div>
-            </form>
-        </Modal>
-    );
-
-}
-
-
 export const ActiveOrdersPage = ({ allOrders, customers, logAction, products, onAdd, onUpdate, onDelete }) => {
     const activeOrders = allOrders.filter(o => o.status !== 'Loaded' && o.status !== 'Left Site');
     return <OrdersDisplayPage allOrders={allOrders} orders={activeOrders} customers={customers} logAction={logAction} products={products} title="Active Orders" onAdd={onAdd} onUpdate={onUpdate} onDelete={onDelete} />;
@@ -268,8 +144,8 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
     const [notification, setNotification] = useState({ message: '', type: '' });
     const [viewingOrder, setViewingOrder] = useState(null);
     const [orderToDelete, setOrderToDelete] = useState(null);
-    const [isAddOrderModalOpen, setIsAddOrderModalOpen] = useState(false);
-    const [amendingOrder, setAmendingOrder] = useState(null);
+    const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+    const [editingOrder, setEditingOrder] = useState(null);
 
     const showNotification = (message, type) => { setNotification({ message, type }); setTimeout(() => setNotification({ message: '', type: '' }), 5000); };
 
@@ -349,20 +225,27 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
         }
     };
 
-    const handleAddOrder = async (newOrderData) => {
-        await onAdd(newOrderData);
-        setIsAddOrderModalOpen(false);
-    };
-
-    const handleUpdateOrder = async (updatedOrder) => {
-        await onUpdate(updatedOrder);
-        setAmendingOrder(null);
+    const handleSaveOrder = async (orderData) => {
+        if (orderData.id) { // It's an update
+            await onUpdate(orderData);
+        } else { // It's a new order
+            await onAdd(orderData);
+        }
+        setIsOrderModalOpen(false);
+        setEditingOrder(null);
     };
 
     return (
         <div className="bg-gray-800 rounded-lg shadow p-6">
-            <AddOrderModal isOpen={isAddOrderModalOpen} onClose={() => setIsAddOrderModalOpen(false)} customers={customers} products={products} onSave={handleAddOrder} />
-            {amendingOrder && <AmendOrderModal isOpen={!!amendingOrder} onClose={() => setAmendingOrder(null)} order={amendingOrder} products={products} onSave={handleUpdateOrder} />}
+            <OrderModal 
+                isOpen={isOrderModalOpen}
+                onClose={() => { setIsOrderModalOpen(false); setEditingOrder(null); }}
+                order={editingOrder}
+                customers={customers}
+                products={products}
+                orders={allOrders}
+                onSave={handleSaveOrder}
+            />
             <ConfirmationModal isOpen={!!orderToDelete} onClose={() => setOrderToDelete(null)} onConfirm={confirmDeleteOrder} title="Confirm Deletion">
                 Are you sure you want to delete order #{orderToDelete?.pickReference}? This action will deallocate the associated pallets and cannot be undone.
             </ConfirmationModal>
@@ -411,7 +294,7 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-semibold text-white">{title}</h2>
                 <div className="flex items-center gap-2">
-                    <button onClick={() => setIsAddOrderModalOpen(true)} disabled={!customers.length} className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition disabled:bg-gray-500 disabled:cursor-not-allowed">
+                    <button onClick={() => { setEditingOrder(null); setIsOrderModalOpen(true); }} disabled={!customers.length} className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition disabled:bg-gray-500 disabled:cursor-not-allowed">
                         <PlusCircleIcon className="w-5 h-5" /> Add Order
                     </button>
                     <button onClick={() => setCustomerSelectModalOpen(true)} disabled={!customers.length} className="flex items-center justify-center gap-2 px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-500 transition disabled:bg-gray-500 disabled:cursor-not-allowed">
@@ -453,7 +336,7 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
                                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                     <div className="flex justify-end items-center space-x-3">
                                         <button onClick={() => setViewingOrder(order)} title="View" className="text-blue-400 hover:text-blue-300"><EyeIcon /></button>
-                                        <button onClick={() => setAmendingOrder(order)} disabled={order.status !== 'Pick Allocated'} title="Amend" className="text-yellow-400 hover:text-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed"><EditIcon /></button>
+                                        <button onClick={() => { setEditingOrder(order); setIsOrderModalOpen(true); }} disabled={order.status !== 'Pick Allocated'} title="Amend" className="text-yellow-400 hover:text-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed"><EditIcon /></button>
                                         <button onClick={() => handleDeleteOrder(order.id)} title="Delete" className="text-red-400 hover:text-red-300"><Trash2Icon /></button>
                                     </div>
                                 </td>
