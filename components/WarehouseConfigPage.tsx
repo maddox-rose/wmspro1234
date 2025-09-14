@@ -410,7 +410,7 @@ const WarehouseConfigPage = ({ products, customers, logAction, onBulkAdd, onAddC
                                                         const palletsInLocation = palletsByLocation[locId] || [];
                                                         const maxPallets = locationConfigs?.[locId]?.maxPallets || 1;
 
-                                                        let binColor = 'bg-green-500'; // Default: Empty (Green)
+                                                        let binColor = 'bg-blue-500'; // Default: Empty (Blue)
                                                         let titleText = `Empty (0/${maxPallets})`;
 
                                                         if (isLocked) {
@@ -418,16 +418,20 @@ const WarehouseConfigPage = ({ products, customers, logAction, onBulkAdd, onAddC
                                                             titleText = 'LOCKED';
                                                         } else if (currentPallets > 0) {
                                                             const palletDetails = palletsInLocation.map(p => `\n - ${p.customerName}: ${p.sku}`).join('');
+                                                            
                                                             if (currentPallets > maxPallets) {
                                                                 binColor = 'bg-red-500'; // Over capacity
                                                                 titleText = `Over Capacity (${currentPallets}/${maxPallets})${palletDetails}`;
-                                                            } else if (currentPallets === maxPallets) {
-                                                                binColor = 'bg-blue-500'; // At max capacity (Blue)
-                                                                titleText = `Full (${currentPallets}/${maxPallets})${palletDetails}`;
+                                                            } else if (currentPallets === 1) {
+                                                                binColor = 'bg-green-500'; // 1 Pallet
+                                                                titleText = `1 Pallet (${currentPallets}/${maxPallets})${palletDetails}`;
+                                                            } else if (currentPallets === 2) {
+                                                                binColor = 'bg-yellow-500'; // 2 Pallets
+                                                                titleText = `2 Pallets (${currentPallets}/${maxPallets})${palletDetails}`;
                                                             } else {
-                                                                // This covers the "half full" case and any other partial fill.
-                                                                binColor = 'bg-yellow-500'; // Partially full
-                                                                titleText = `Partially Full (${currentPallets}/${maxPallets})${palletDetails}`;
+                                                                // Fallback for locations with > 2 pallets but not over capacity
+                                                                binColor = 'bg-purple-500'; 
+                                                                titleText = `Occupied (${currentPallets}/${maxPallets})${palletDetails}`;
                                                             }
                                                         }
 

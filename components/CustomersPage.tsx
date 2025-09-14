@@ -1,5 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
+import Modal from './Modal';
+import ConfirmationModal from './ConfirmationModal';
 
 // --- SVG Icons (as components) ---
 const PlusCircleIcon = ({ className = "w-6 h-6" }) => (
@@ -26,43 +28,6 @@ interface MapConfigState {
     title: string;
     mapType: string;
 }
-
-// --- Reusable Components ---
-const Modal = ({ isOpen, onClose, title, children, size = 'lg' }) => {
-    if (!isOpen) return null;
-    const widthClass = {
-        'lg': 'max-w-lg',
-        '4xl': 'max-w-4xl'
-    }[size];
-
-    return (
-        <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex justify-center items-center p-4">
-            <div className={`bg-gray-800 rounded-lg shadow-xl w-full ${widthClass} transform transition-all`}>
-                <div className="px-6 py-4 border-b border-gray-700 flex justify-between items-center">
-                    <h3 className="text-lg font-semibold text-white">{title}</h3>
-                    <button onClick={onClose} className="text-gray-400 hover:text-white">&times;</button>
-                </div>
-                <div className="p-6">{children}</div>
-            </div>
-        </div>
-    );
-};
-
-const ConfirmationModal = ({ isOpen, onClose, onConfirm, title, children }) => {
-    if (!isOpen) return null;
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title={title}>
-            <div className="space-y-4">
-                <p className="text-gray-300">{children}</p>
-                <div className="flex justify-end space-x-3 pt-4">
-                    <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-600 rounded-md hover:bg-gray-500">Cancel</button>
-                    <button onClick={onConfirm} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-md hover:bg-red-700">Confirm</button>
-                </div>
-            </div>
-        </Modal>
-    );
-};
 
 const CustomerMapSetupModal = ({ isOpen, onClose, customer, onSave, fields, title, mapType }: { isOpen: boolean, onClose: () => void, customer: any, onSave: (data: any) => void, fields: Record<string, string>, title: string, mapType: string }) => {
     const [csvHeaders, setCsvHeaders] = useState([]);
