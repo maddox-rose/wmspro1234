@@ -89,10 +89,26 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
         const customer = customers.find(c => c.id == customerId);
         if (!customer) { showNotification('Invalid customer selected.', 'error'); return; }
 
-        const header = fileContent.split('\n')[0].split(',').map(h => h.trim().replace(/\"/g, ''));
+        const parseCsvLine = (line) => {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') inQuotes = !inQuotes;
+                else if (char === ',' && !inQuotes) {
+                    result.push(current.trim().replace(/^"|"$/g, ''));
+                    current = '';
+                } else current += char;
+            }
+            result.push(current.trim().replace(/^"|"$/g, ''));
+            return result;
+        };
+
+        const header = parseCsvLine(fileContent.split('\n')[0]);
 
         const lineItems = lines.map(line => {
-            const values = line.split(',').map(v => v.trim().replace(/\"/g, ''));
+            const values = parseCsvLine(line);
             const row = Object.fromEntries(Object.entries(map).map(([key, val]) => [key, values[header.indexOf(val)]]));
             const product = products.find(p => p.sku === row.sku && p.customerId == customerId) || {};
             return { ...row, sku: row.sku || 'N/A', location: product.location || 'N/A' };
@@ -135,7 +151,22 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
                     processOrderCsvData(text, customer.orderColumnMap, customerId);
                 } else {
                     setCsvFileContent(text);
-                    const header = text.split('\n')[0].split(',').map(h => h.trim().replace(/\"/g, ''));
+                    const parseCsvLine = (line) => {
+                        const result = [];
+                        let current = '';
+                        let inQuotes = false;
+                        for (let i = 0; i < line.length; i++) {
+                            const char = line[i];
+                            if (char === '"') inQuotes = !inQuotes;
+                            else if (char === ',' && !inQuotes) {
+                                result.push(current.trim().replace(/^"|"$/g, ''));
+                                current = '';
+                            } else current += char;
+                        }
+                        result.push(current.trim().replace(/^"|"$/g, ''));
+                        return result;
+                    };
+                    const header = parseCsvLine(text.split('\n')[0]);
                     setCsvHeaders(header);
                     setMappingModalOpen(true);
                 }
