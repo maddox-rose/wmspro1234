@@ -239,8 +239,25 @@ const InventoryPage = ({ products, customers, logAction, orders, auditLog, onAdd
         let newProducts = [];
         const header = fileContent.split('\n')[0].split(',').map(h => h.trim().replace(/"/g, ''));
 
+        // Basic CSV parser that handles quoted commas
+        const parseCsvLine = (line) => {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                if (char === '"') inQuotes = !inQuotes;
+                else if (char === ',' && !inQuotes) {
+                    result.push(current.trim().replace(/^"|"$/g, ''));
+                    current = '';
+                } else current += char;
+            }
+            result.push(current.trim().replace(/^"|"$/g, ''));
+            return result;
+        };
+
         lines.forEach(line => {
-            const values = line.split(',').map(v => v.trim().replace(/"/g, ''));
+            const values = parseCsvLine(line);
             const row = Object.fromEntries(Object.entries(map).map(([key, val]) => [key, values[header.indexOf(val)]]));
 
             const descriptionParts = [row.productDescription, row.productDescription2, row.productDescription3].filter(Boolean);

@@ -77,14 +77,14 @@ const DashboardPage = ({ products, orders, customers, layout, locationConfigs })
     const filteredProducts = useMemo(() => 
         selectedCustomer === 'all' 
             ? activeProducts 
-            : activeProducts.filter(p => p.customerId === parseInt(selectedCustomer)),
+            : activeProducts.filter(p => p.customerId === selectedCustomer),
         [activeProducts, selectedCustomer]
     );
 
     const filteredOrders = useMemo(() =>
         selectedCustomer === 'all'
             ? orders
-            : orders.filter(o => o.customerId === parseInt(selectedCustomer)),
+            : orders.filter(o => o.customerId === selectedCustomer),
         [orders, selectedCustomer]
     );
 
