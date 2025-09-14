@@ -1,11 +1,11 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
-import CustomersPage from './components/CustomersPage';
+import Header from './components/Header';
 import InventoryPage from './components/InventoryPage';
 import { ActiveOrdersPage, CompletedOrdersPage } from './components/OrdersPage';
-import AuditPage from './components/AuditPage';
 import DashboardPage from './components/DashboardPage';
-import WarehouseConfigPage from './components/WarehouseConfigPage'; // Import the new component
+import SettingsPage from './components/SettingsPage';
+import LoginPage from './components/LoginPage';
 import * as firestoreService from './services/firestoreService';
 import { firebaseConfig } from './firebase/credentials';
 
@@ -28,23 +28,10 @@ const ShoppingCartIcon = ({ className = "w-6 h-6" }) => (
     </svg>
 );
 
-const UsersIcon = ({ className = "w-6 h-6" }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-    </svg>
+const ShieldUserIcon = ({ className = "w-6 h-6" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-check"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
 );
 
-const HistoryIcon = ({ className = "w-6 h-6" }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M3 3v5h5"></path><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"></path>
-    </svg>
-);
-
-const SettingsIcon = ({ className = "w-6 h-6" }) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 0 2.4l-.15.08a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1 0-2.4l.15-.08a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle>
-    </svg>
-);
 
 const UserCircleIcon = ({ className = "w-6 h-6" }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -69,6 +56,8 @@ const logServiceError = (context: string, error: any) => {
 };
 
 const App = () => {
+    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const [currentUser, setCurrentUser] = useState(null);
     const [activePage, setActivePage] = useState('dashboard');
     const [products, setProducts] = useState([]);
     const [customers, setCustomers] = useState([]);
@@ -85,9 +74,7 @@ const App = () => {
         inventory: { title: 'Inventory', component: InventoryPage, icon: PackageIcon },
         activeOrders: { title: 'Active Orders', component: ActiveOrdersPage, icon: ShoppingCartIcon, section: 'Orders' },
         completedOrders: { title: 'Completed Orders', component: CompletedOrdersPage, icon: ShoppingCartIcon, section: 'Orders' },
-        customers: { title: 'Customers', component: CustomersPage, icon: UsersIcon, section: 'Management' },
-        warehouseConfig: { title: 'Warehouse Config', component: WarehouseConfigPage, icon: SettingsIcon, section: 'Management' },
-        audit: { title: 'Audit Trail', component: AuditPage, icon: HistoryIcon, section: 'Management' },
+        settings: { title: 'Settings', component: SettingsPage, icon: ShieldUserIcon, section: 'Management' },
     };
 
     const logAction = useCallback(async (action, details) => {
@@ -95,14 +82,14 @@ const App = () => {
             const newLogEntry = {
                 action,
                 details,
-                user: 'Admin'
+                user: currentUser?.username || 'System'
             };
             const addedLog = await firestoreService.addAuditLog(newLogEntry);
             setAuditLog(prev => [addedLog, ...prev]);
         } catch (error) {
             logServiceError('addAuditLog', error);
         }
-    }, []);
+    }, [currentUser]);
 
     const fetchData = useCallback(async () => {
         setError(null);
@@ -134,7 +121,9 @@ const App = () => {
     }, []);
 
     useEffect(() => {
-        fetchData();
+        if(isLoggedIn) {
+            fetchData();
+        }
 
         const handleOnline = () => setIsOnline(true);
         const handleOffline = () => setIsOnline(false);
@@ -146,7 +135,18 @@ const App = () => {
             window.removeEventListener('online', handleOnline);
             window.removeEventListener('offline', handleOffline);
         };
-    }, [fetchData]);
+    }, [isLoggedIn, fetchData]);
+
+    // --- Handlers ---
+    const handleLogin = (user) => {
+        setIsLoggedIn(true);
+        setCurrentUser(user);
+    };
+    
+    const handleLogout = () => {
+        setIsLoggedIn(false);
+        setCurrentUser(null);
+    };
 
     // --- Customer Handlers ---
     const handleAddCustomer = async (customer) => {
@@ -154,7 +154,11 @@ const App = () => {
             const newCustomer = await firestoreService.addCustomer(customer);
             setCustomers(prev => [newCustomer, ...prev]);
             logAction('Created Customer', `New customer added: ${customer.name}`);
-        } catch (error) { logServiceError('addCustomer', error); }
+            return newCustomer;
+        } catch (error) { 
+            logServiceError('addCustomer', error); 
+            return null;
+        }
     };
     const handleUpdateCustomer = async (customer) => {
         try {
@@ -251,6 +255,9 @@ const App = () => {
 
     const pageProps = {
         dashboard: {
+            products,
+            orders,
+            customers,
         },
         inventory: {
             products, customers, orders, auditLog, logAction,
@@ -258,12 +265,6 @@ const App = () => {
             onUpdate: handleUpdateProduct,
             onDelete: handleDeleteProduct,
             onBulkAdd: handleBulkAddProducts,
-        },
-        customers: {
-            customers, logAction,
-            onAdd: handleAddCustomer,
-            onUpdate: handleUpdateCustomer,
-            onDelete: handleDeleteCustomer,
         },
         activeOrders: {
             allOrders: orders, customers, products, logAction,
@@ -277,18 +278,26 @@ const App = () => {
             onUpdate: handleUpdateOrder,
             onDelete: handleDeleteOrder,
         },
-        warehouseConfig: {
+        settings: {
+            customers, logAction,
+            products, 
+            currentUser, onUpdateUser: setCurrentUser,
+            onBulkAdd: handleBulkAddProducts,
+            onAddCustomer: handleAddCustomer,
+            onUpdateCustomer: handleUpdateCustomer,
+            onDeleteCustomer: handleDeleteCustomer,
             layout,
             locationConfigs,
             onUpdateLayout: handleUpdateLayout,
             onUpdateLocationConfigs: handleUpdateLocationConfigs,
-            logAction,
-        },
-        audit: {
-            auditLog
+            auditLog,
         }
     };
     
+    if (!isLoggedIn) {
+        return <LoginPage onLogin={handleLogin} />;
+    }
+
     if (loading) {
         return <div className="flex justify-center items-center h-screen bg-gray-900 text-white">Loading...</div>;
     }
@@ -394,16 +403,12 @@ service cloud.firestore {
 
             {/* Main Content */}
             <div className="flex-1 flex flex-col overflow-hidden">
-                <header className="bg-gray-900 border-b border-gray-700/50">
-                    <div className="flex justify-between items-center px-6 py-4">
-                        <h1 className="text-2xl font-semibold text-white">{pages[activePage].title}</h1>
-                        <div className="flex items-center space-x-3">
-                            <UserCircleIcon className="w-7 h-7 text-gray-400" />
-                            <span className="text-white font-medium">Admin User</span>
-                        </div>
-                    </div>
-                </header>
-
+                <Header 
+                    title={pages[activePage].title} 
+                    user={currentUser} 
+                    onLogout={handleLogout} 
+                    onSettingsClick={() => setActivePage('settings')} 
+                />
                 <main className="flex-1 p-6 overflow-y-auto">
                     {React.createElement(pages[activePage].component, pageProps[activePage])}
                 </main>

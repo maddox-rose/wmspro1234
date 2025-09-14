@@ -11,6 +11,7 @@ import {
     setDoc,
     getDoc,
     query,
+    where,
     orderBy,
     Timestamp
 } from "firebase/firestore";
@@ -70,6 +71,72 @@ const handleFirestoreError = (error, context) => {
     // FIX: The standard Error object doesn't have a `code` property. Cast to `any` to dynamically add it for the app's error handling.
     (simpleError as any).code = code;
     throw simpleError;
+};
+
+// --- Authentication ---
+export const authenticateUser = async (username, password) => {
+    try {
+        await persistencePromise;
+        const usersRef = collection(db, "users");
+        const q = query(usersRef, where("username", "==", username));
+        const querySnapshot = await getDocs(q);
+
+        if (querySnapshot.empty) {
+            console.log("Authentication failed: User not found.");
+            return null;
+        }
+
+        const userDoc = querySnapshot.docs[0];
+        const userData = convertTimestamps(userDoc.data({ serverTimestamps: 'estimate' }));
+        
+        if (userData.password === password) {
+            const { password, ...userToReturn } = { id: userDoc.id, ...userData };
+            return userToReturn;
+        } else {
+            console.log("Authentication failed: Incorrect password.");
+            return null;
+        }
+    } catch (error) {
+        handleFirestoreError(error, 'authenticateUser');
+        return null; // Ensure null is returned on error to prevent crash
+    }
+};
+
+// Users
+export const fetchUsers = async () => {
+    try {
+        await persistencePromise;
+        const snapshot = await getDocs(collection(db, "users"));
+        return getDocsWithId(snapshot);
+    } catch (error) {
+        handleFirestoreError(error, 'fetchUsers');
+    }
+};
+export const addUser = async (user) => {
+    try {
+        await persistencePromise;
+        const docRef = await addDoc(collection(db, "users"), user);
+        return { id: docRef.id, ...user };
+    } catch (error) {
+        handleFirestoreError(error, 'addUser');
+    }
+};
+export const updateUser = async (user) => {
+    try {
+        await persistencePromise;
+        const { id, ...data } = user;
+        return updateDoc(doc(db, "users", id), data);
+    } catch (error) {
+        handleFirestoreError(error, 'updateUser');
+    }
+};
+export const deleteUser = async (id) => {
+    try {
+        await persistencePromise;
+        return deleteDoc(doc(db, "users", id));
+    } catch (error) {
+        handleFirestoreError(error, 'deleteUser');
+    }
 };
 
 // Customers

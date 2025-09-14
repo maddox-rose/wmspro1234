@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo, useEffect } from 'react';
 
 // --- SVG Icons (as components) ---
@@ -280,10 +279,10 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
         const customer = customers.find(c => c.id == customerId);
         if (!customer) { showNotification('Invalid customer selected.', 'error'); return; }
 
-        const header = fileContent.split('\n')[0].split(',').map(h => h.trim().replace(/"/g, ''));
+        const header = fileContent.split('\n')[0].split(',').map(h => h.trim().replace(/\"/g, ''));
 
         const lineItems = lines.map(line => {
-            const values = line.split(',').map(v => v.trim().replace(/"/g, ''));
+            const values = line.split(',').map(v => v.trim().replace(/\"/g, ''));
             const row = Object.fromEntries(Object.entries(map).map(([key, val]) => [key, values[header.indexOf(val)]]));
             const product = products.find(p => p.sku === row.sku && p.customerId == customerId) || {};
             return { ...row, sku: row.sku || 'N/A', location: product.location || 'N/A' };
@@ -326,7 +325,7 @@ const OrdersDisplayPage = ({ allOrders, orders, customers, products, title, onAd
                     processOrderCsvData(text, customer.orderColumnMap, customerId);
                 } else {
                     setCsvFileContent(text);
-                    const header = text.split('\n')[0].split(',').map(h => h.trim().replace(/"/g, ''));
+                    const header = text.split('\n')[0].split(',').map(h => h.trim().replace(/\"/g, ''));
                     setCsvHeaders(header);
                     setMappingModalOpen(true);
                 }

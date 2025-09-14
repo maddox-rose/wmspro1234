@@ -1,4 +1,7 @@
+
 import React, { useState, useEffect, useMemo } from 'react';
+import ImportBackupModal from './ImportBackupModal';
+import Modal from './Modal';
 
 // --- SVG Icons (as components) ---
 const MapIcon = ({ className = "w-12 h-12 mx-auto" }) => (
@@ -19,48 +22,6 @@ const EditIcon = ({ className = "w-6 h-6" }) => (
         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
     </svg>
 );
-
-// --- Reusable Components ---
-const Modal = ({ isOpen, onClose, title, children, size = 'lg' }) => {
-    useEffect(() => {
-        const handleEscape = (event) => {
-            if (event.key === 'Escape') {
-                onClose();
-            }
-        };
-        document.addEventListener('keydown', handleEscape);
-        return () => {
-            document.removeEventListener('keydown', handleEscape);
-        };
-    }, [onClose]);
-
-    if (!isOpen) return null;
-
-    const handleBackdropClick = (e) => {
-        if (e.target === e.currentTarget) {
-            onClose();
-        }
-    };
-    
-    const widthClass = {
-        'lg': 'max-w-lg',
-        '4xl': 'max-w-4xl',
-        '7xl': 'w-3/4 max-w-7xl',
-    }[size];
-    return (
-        <div onClick={handleBackdropClick} className="fixed inset-0 bg-black bg-opacity-60 z-[100] flex justify-center items-center p-4">
-            <div className={`bg-gray-800 rounded-lg shadow-xl w-full ${widthClass} transform transition-all flex flex-col max-h-[90vh]`}>
-                <div className="px-6 py-4 border-b border-gray-700 flex justify-between items-center flex-shrink-0">
-                    <h3 className="text-lg font-semibold text-white">{title}</h3>
-                    <button onClick={onClose} className="text-gray-400 hover:text-white text-2xl font-bold">&times;</button>
-                </div>
-                <div className="p-6 overflow-y-auto">
-                    {children}
-                </div>
-            </div>
-        </div>
-    );
-};
 
 // --- Page Specific Components ---
 
@@ -227,24 +188,24 @@ const ConfigureLocationsModal = ({ isOpen, onClose, layout, locationConfigs, onU
     );
 };
 
-const WarehouseConfigPage = ({ logAction, locationConfigs, onUpdateLocationConfigs, layout, onUpdateLayout }) => {
-    const [notification, setNotification] = useState('');
+const WarehouseConfigPage = ({ products, customers, logAction, onBulkAdd, onAddCustomer, locationConfigs, onUpdateLocationConfigs, layout, onUpdateLayout }) => {
+    const [notification, setNotification] = useState({ message: '', type: '' });
     const [isAddRackingModalOpen, setIsAddRackingModalOpen] = useState(false);
     const [isConfigureLocationsModalOpen, setIsConfigureLocationsModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const numberToLetter = (n) => String.fromCharCode(64 + n);
 
-    const showNotification = (message) => {
-        setNotification(message);
-        setTimeout(() => setNotification(''), 3000);
+    const showNotification = (message, type = 'success') => {
+        setNotification({ message, type });
+        setTimeout(() => setNotification({ message: '', type: '' }), 5000);
     };
 
     const handleAddRack = ({ aisle, shelves, binsPerShelf, error }) => {
         if (error) {
-            showNotification(error);
+            showNotification(error, 'error');
             return;
         }
 
-        // Deep copy to prevent mutation of props
         const newAisles = JSON.parse(JSON.stringify(layout?.aisles || []));
         let aisleExists = false;
 
@@ -252,7 +213,7 @@ const WarehouseConfigPage = ({ logAction, locationConfigs, onUpdateLocationConfi
             if (newAisles[i].name === aisle) {
                 aisleExists = true;
                 if (newAisles[i].racks.length >= 26) {
-                    showNotification('Cannot add more than 26 racks to an aisle.');
+                    showNotification('Cannot add more than 26 racks to an aisle.', 'error');
                     return;
                 }
                 const rackNumber = newAisles[i].racks.length + 1;
@@ -278,12 +239,79 @@ const WarehouseConfigPage = ({ logAction, locationConfigs, onUpdateLocationConfi
         onUpdateLocationConfigs(newConfigs);
         showNotification(`Configuration saved for ${locationId}.`);
     };
-    
+
+    const handleBackupImport = async (importedData) => {
+        console.log("--- Starting Pallet Backup Import ---");
+        let newProducts = [];
+        let skippedCount = 0;
+        let localCustomers = [...customers];
+
+        for (const row of importedData) {
+            const { CustomerName, StockNumber, InboundRef } = row;
+
+            if (!CustomerName || !StockNumber) {
+                console.warn("SKIPPED: Missing Customer Name or Stock Number.", row);
+                continue;
+            }
+
+            let customer = localCustomers.find(c => c.name.trim().toLowerCase() === CustomerName.trim().toLowerCase());
+            
+            if (!customer) {
+                console.log(`CUSTOMER NOT FOUND: "${CustomerName}". Creating new customer...`);
+                const newCustomer = await onAddCustomer({ name: CustomerName, contact: 'N/A', address: 'N/A' });
+                if (newCustomer) {
+                    console.log(`NEW CUSTOMER CREATED: "${newCustomer.name}" with ID ${newCustomer.id}`);
+                    localCustomers.push(newCustomer); // Add to local cache for this session
+                    customer = newCustomer;
+                } else {
+                    console.error(`ERROR: Failed to create new customer "${CustomerName}". Skipping row.`);
+                    continue;
+                }
+            }
+
+            const existingProduct = products.find(p =>
+                p.sku === StockNumber &&
+                p.customerId === customer.id &&
+                p.inboundRef === InboundRef
+            );
+
+            if (existingProduct) {
+                console.log("DUPLICATE FOUND: A pallet with the same Stock Number, Customer, and Inbound Ref already exists.", existingProduct);
+                skippedCount++;
+            } else {
+                const description = [row.ProductDescription1, row.ProductDescription2, row.ProductDescription3].filter(Boolean).join(' - ');
+                const newPallet = {
+                    name: description || 'N/A',
+                    sku: StockNumber,
+                    quantity: parseInt(row.TotalQty, 10) || 0,
+                    location: row.Location || 'INBAY',
+                    inboundRef: InboundRef || 'N/A',
+                    customerId: customer.id,
+                    customerName: customer.name
+                };
+                newProducts.push(newPallet);
+                console.log("Pallet is unique. Added to import queue:", newPallet);
+            }
+        }
+
+        console.log("--- Import Processing Finished ---");
+
+        if (newProducts.length > 0) {
+            await onBulkAdd(newProducts);
+            logAction('Pallet Backup Import', `Imported ${newProducts.length} new pallets.`);
+            showNotification(`Successfully imported ${newProducts.length} pallets. ${skippedCount} duplicates were skipped.`);
+        } else {
+            let message = 'No new pallets were imported.';
+            if (skippedCount > 0) message += ` ${skippedCount} duplicates were found and skipped.`;
+            showNotification(message, 'info');
+        }
+    };
+
     return (
         <>
-            {notification && (
-                 <div className="fixed top-24 right-5 bg-green-600 text-white py-2 px-4 rounded-lg shadow-lg transition-opacity duration-300 z-[101]">
-                     <p>{notification}</p>
+            {notification.message && (
+                 <div className={`fixed top-24 right-5 py-2 px-4 rounded-lg shadow-lg transition-opacity duration-300 z-[101] ${notification.type === 'success' ? 'bg-green-600 text-white' : 'bg-yellow-500 text-black'}`}>
+                     <p>{notification.message}</p>
                  </div>
             )}
 
@@ -301,10 +329,33 @@ const WarehouseConfigPage = ({ logAction, locationConfigs, onUpdateLocationConfi
                 onUpdateConfig={handleUpdateLocationConfig}
             />
 
+            <ImportBackupModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                onImport={handleBackupImport}
+                title="Import Pallet Backup"
+                expectedHeaders={[
+                    { key: 'CustomerName', label: 'Customer Name' },
+                    { key: 'StockNumber', label: 'Stock Number' },
+                    { key: 'ProductDescription1', label: 'Product Description 1' },
+                    { key: 'ProductDescription2', label: 'Product Description 2' },
+                    { key: 'ProductDescription3', label: 'Product Description 3' },
+                    { key: 'TotalQty', label: 'Total Qty' },
+                    { key: 'Location', label: 'Location' },
+                    { key: 'InboundRef', label: 'Inbound Ref' },
+                ]}
+            />
+
             <div className="bg-gray-800 rounded-lg shadow-xl p-8 min-h-[calc(100vh - 12rem)]">
                 <div className="flex justify-between items-center border-b border-gray-700 pb-4 mb-6">
                     <h2 className="text-2xl font-semibold text-white">Warehouse Visualizer</h2>
                     <div className="flex items-center gap-2">
+                        <button 
+                            onClick={() => setIsImportModalOpen(true)}
+                            className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-md flex items-center gap-2"
+                        >
+                            Import Pallet Backup
+                        </button>
                         <button 
                             onClick={() => setIsAddRackingModalOpen(true)}
                             className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md flex items-center gap-2"
@@ -331,10 +382,10 @@ const WarehouseConfigPage = ({ logAction, locationConfigs, onUpdateLocationConfi
                                  {aisle.racks.map(rack => (
                                      <div key={rack.name} className="relative group bg-gray-600 p-2 rounded-lg">
                                         <div className="space-y-1">
-                                            {[...Array(rack.shelves)].map((_, shelfIndex) => (
+                                            {[...Array(rack.shelves)].slice().reverse().map((_, shelfIndex) => (
                                                 <div key={shelfIndex} className="flex flex-wrap gap-0.5">
                                                     {[...Array(rack.binsPerShelf)].map((_, binIndex) => {
-                                                        const shelfLetter = numberToLetter(shelfIndex + 1);
+                                                        const shelfLetter = numberToLetter(rack.shelves - shelfIndex);
                                                         const binNumber = String(binIndex + 1).padStart(2, '0');
                                                         const locId = `${aisle.name}${shelfLetter}${binNumber}`;
                                                         const isLocked = locationConfigs?.[locId]?.isLocked;

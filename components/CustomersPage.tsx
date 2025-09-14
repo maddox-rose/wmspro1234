@@ -160,7 +160,7 @@ const AddEditCustomerModal = ({ isOpen, onClose, onSave, customer }) => {
 }
 
 
-const CustomersPage = ({ customers, onAdd, onUpdate, onDelete, logAction }) => {
+const CustomersPage = ({ customers, onAddCustomer, onUpdateCustomer, onDeleteCustomer, logAction }) => {
     const [isAddEditModalOpen, setAddEditModalOpen] = useState(false);
     const [editingCustomer, setEditingCustomer] = useState<any | null>(null);
     const [customerToDelete, setCustomerToDelete] = useState(null);
@@ -179,9 +179,9 @@ const CustomersPage = ({ customers, onAdd, onUpdate, onDelete, logAction }) => {
     
     const handleSaveCustomer = async (customerData) => {
         if (customerData.id) { // Editing
-            await onUpdate(customerData);
+            await onUpdateCustomer(customerData);
         } else { // Adding
-            await onAdd({ name: customerData.name });
+            await onAddCustomer({ name: customerData.name });
         }
         setAddEditModalOpen(false);
     };
@@ -192,7 +192,7 @@ const CustomersPage = ({ customers, onAdd, onUpdate, onDelete, logAction }) => {
 
     const confirmDelete = async () => {
         if (customerToDelete) {
-            await onDelete(customerToDelete.id);
+            await onDeleteCustomer(customerToDelete.id);
             setCustomerToDelete(null);
         }
     };
@@ -217,7 +217,7 @@ const CustomersPage = ({ customers, onAdd, onUpdate, onDelete, logAction }) => {
     };
 
     const handleSaveMap = async (customerWithMap) => {
-        await onUpdate(customerWithMap);
+        await onUpdateCustomer(customerWithMap);
     };
 
     return (
